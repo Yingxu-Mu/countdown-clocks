@@ -1,16 +1,17 @@
 // The back of a project card.
 //
-// Accumulate is the default view. Today is the large figure, the previous day
-// sits under it, and the total is the smallest. Unbroken is the other view:
-// the rate of focused countdowns that reached zero without a pause, reset,
-// edit, or flip. The radio only switches the view. Accumulate records every
-// running minute. Unbroken records a countdown only while focus is on.
+// Accumulate is the default view. Today is the large figure and the total sits
+// under it. A line under those shows each day's running time for the past
+// week. Unbroken is the other view: the rate of focused countdowns that
+// reached zero without a pause, reset, edit, or flip. The radio only switches
+// the view. Accumulate records every running minute. Unbroken records a
+// countdown only while focus is on.
 //
 // An open attempt is shown as a provisional success so the rate moves as soon
 // as a clean focused run starts, and falls back if that run is interrupted.
 
 import { useEffect, useRef, useState } from 'react'
-import { displayAccrued, priorDay, todayAccrued } from '../ledger'
+import { displayAccrued, todayAccrued, weekSeries } from '../ledger'
 import { formatKept } from '../time'
 import type { Clock, ClockKind } from '../types'
 import { ClockIcon } from './ClockIcon'
@@ -34,7 +35,7 @@ export function ClockBack({ clock, now, onKind, onArchive, onTurn, onTitleChange
   const attempts = successes + failures
   const kept = displayAccrued(clock, now)
   const today = todayAccrued(clock, now)
-  const prior = priorDay(clock, now)
+  const week = weekSeries(clock, now)
 
   return (
     <div className="card card-face card-back">
@@ -93,14 +94,11 @@ export function ClockBack({ clock, now, onKind, onArchive, onTurn, onTitleChange
               <p className="insight-value">{formatKept(today)}</p>
               <p className="insight-caption">Today</p>
             </div>
-            <div className="kept kept-yesterday">
-              <p className="insight-mid">{formatKept(prior.ms)}</p>
-              <p className="insight-caption">{prior.label}</p>
-            </div>
             <div className="kept kept-total">
               <p className="insight-small">{formatKept(kept)}</p>
               <p className="insight-caption">Total time</p>
             </div>
+            <WeekLine label={clock.label} days={week} />
           </>
         )}
       </div>
@@ -123,6 +121,69 @@ export function ClockBack({ clock, now, onKind, onArchive, onTurn, onTitleChange
         </button>
       </div>
     </div>
+  )
+}
+
+function WeekLine({ label, days }: { label: string; days: { label: string; ms: number }[] }) {
+  const width = 240
+  const height = 48
+  const padX = 10
+  const padTop = 6
+  const base = 40
+  const max = Math.max(1, ...days.map((day) => day.ms))
+  const coords = days.map((day, index) => {
+    const x = padX + (index * (width - padX * 2)) / (days.length - 1)
+    const y = padTop + (1 - day.ms / max) * (base - padTop)
+    return { x, y, ...day }
+  })
+  const line = coords.map((point) => `${point.x},${point.y}`).join(' ')
+  const lastX = coords[coords.length - 1]?.x ?? padX
+  const area = `${padX},${base} ${line} ${lastX},${base}`
+  const summary = coords.map((point) => `${point.label} ${formatKept(point.ms)}`).join(', ')
+
+  return (
+    <figure className="week">
+      <svg
+        className="week-line"
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={`Running time this week for ${label}: ${summary}`}
+      >
+        <line
+          x1={padX}
+          y1={base}
+          x2={width - padX}
+          y2={base}
+          stroke="var(--line)"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
+        <polygon points={area} fill="var(--accent)" opacity="0.16" />
+        <polyline
+          points={line}
+          fill="none"
+          stroke="var(--accent)"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {coords.map((point, index) => (
+          <circle
+            key={`${point.label}-${index}`}
+            cx={point.x}
+            cy={point.y}
+            r={index === coords.length - 1 ? 3 : 2.2}
+            fill="var(--accent)"
+          />
+        ))}
+      </svg>
+      <div className="week-days" aria-hidden="true">
+        {coords.map((point, index) => (
+          <span key={`${point.label}-${index}`}>{point.label}</span>
+        ))}
+      </div>
+    </figure>
   )
 }
 

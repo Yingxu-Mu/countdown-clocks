@@ -124,10 +124,28 @@ export function todayAccrued(clock: Clock, now: number): number {
   return liveDays(clock, now)[dayKey(now)] ?? 0
 }
 
-// The day shown under Today. Yesterday wins whenever that calendar day has
-// time. Otherwise the latest earlier day that has time is shown as
-// "Last Friday" (2–6 days ago) or "Last Nov 14". A clock with no earlier work
-// still says "Yesterday" and 0, so the line does not disappear on a new project.
+// Seven local days ending today. Each point is the running time closed into
+// that day, including a segment that is still open.
+export function weekSeries(clock: Clock, now: number): { label: string; ms: number }[] {
+  const days = liveDays(clock, now)
+  const start = new Date(now)
+  start.setHours(12, 0, 0, 0)
+  start.setDate(start.getDate() - 6)
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(start)
+    date.setDate(start.getDate() + index)
+    return {
+      label: date.toLocaleDateString(undefined, { weekday: 'narrow' }),
+      ms: days[dayKey(date.getTime())] ?? 0,
+    }
+  })
+}
+
+// The earlier day shown beside Today in the archive. Yesterday wins whenever
+// that calendar day has time. Otherwise the latest earlier day that has time
+// is shown as "Last Friday" (2–6 days ago) or "Last Nov 14". A clock with no
+// earlier work still says "Yesterday" and 0, so the line does not disappear
+// on a new project.
 export function priorDay(clock: Clock, now: number): { label: string; ms: number } {
   const days = liveDays(clock, now)
   const today = dayKey(now)

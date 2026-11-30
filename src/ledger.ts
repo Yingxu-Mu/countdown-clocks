@@ -126,7 +126,7 @@ export function todayAccrued(clock: Clock, now: number): number {
 
 // Seven local days ending today. Each point is the running time closed into
 // that day, including a segment that is still open.
-export function weekSeries(clock: Clock, now: number): { label: string; ms: number }[] {
+export function weekSeries(clock: Clock, now: number): { label: string; name: string; ms: number }[] {
   const days = liveDays(clock, now)
   const start = new Date(now)
   start.setHours(12, 0, 0, 0)
@@ -134,8 +134,11 @@ export function weekSeries(clock: Clock, now: number): { label: string; ms: numb
   return Array.from({ length: 7 }, (_, index) => {
     const date = new Date(start)
     date.setDate(start.getDate() + index)
+    const name =
+      index === 6 ? 'Today' : index === 5 ? 'Yesterday' : date.toLocaleDateString(undefined, { weekday: 'long' })
     return {
       label: date.toLocaleDateString(undefined, { weekday: 'narrow' }),
+      name,
       ms: days[dayKey(date.getTime())] ?? 0,
     }
   })

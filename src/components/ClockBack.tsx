@@ -124,60 +124,69 @@ export function ClockBack({ clock, now, onKind, onArchive, onTurn, onTitleChange
   )
 }
 
-function WeekLine({ label, days }: { label: string; days: { label: string; ms: number }[] }) {
-  const width = 240
-  const height = 48
-  const padX = 10
-  const padTop = 6
-  const base = 40
+function WeekLine({ label, days }: { label: string; days: { label: string; name: string; ms: number }[] }) {
+  const padX = 6
+  const padTop = 12
+  const base = 88
   const max = Math.max(1, ...days.map((day) => day.ms))
   const coords = days.map((day, index) => {
-    const x = padX + (index * (width - padX * 2)) / (days.length - 1)
+    const x = padX + (index * (100 - padX * 2)) / (days.length - 1)
     const y = padTop + (1 - day.ms / max) * (base - padTop)
     return { x, y, ...day }
   })
   const line = coords.map((point) => `${point.x},${point.y}`).join(' ')
   const lastX = coords[coords.length - 1]?.x ?? padX
   const area = `${padX},${base} ${line} ${lastX},${base}`
-  const summary = coords.map((point) => `${point.label} ${formatKept(point.ms)}`).join(', ')
+  const summary = coords.map((point) => `${point.name} ${formatKept(point.ms)}`).join(', ')
 
   return (
     <figure className="week">
-      <svg
-        className="week-line"
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={`Running time this week for ${label}: ${summary}`}
-      >
-        <line
-          x1={padX}
-          y1={base}
-          x2={width - padX}
-          y2={base}
-          stroke="var(--line)"
-          strokeWidth="1"
-          vectorEffect="non-scaling-stroke"
-        />
-        <polygon points={area} fill="var(--accent)" opacity="0.16" />
-        <polyline
-          points={line}
-          fill="none"
-          stroke="var(--accent)"
-          strokeWidth="2"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          vectorEffect="non-scaling-stroke"
-        />
-        {coords.map((point, index) => (
-          <circle
-            key={`${point.label}-${index}`}
-            cx={point.x}
-            cy={point.y}
-            r={index === coords.length - 1 ? 3 : 2.2}
-            fill="var(--accent)"
+      <div className="week-plot">
+        <svg
+          className="week-line"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={`Running time this week for ${label}: ${summary}`}
+        >
+          <line
+            x1={padX}
+            y1={base}
+            x2={100 - padX}
+            y2={base}
+            stroke="var(--line)"
+            strokeWidth="1"
+            vectorEffect="non-scaling-stroke"
           />
+          <polygon points={area} fill="var(--accent)" opacity="0.16" />
+          <polyline
+            points={line}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="2"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+        {coords.map((point, index) => (
+          <button
+            key={`${point.name}-${index}`}
+            type="button"
+            className="week-point"
+            data-place={index === 0 ? 'start' : index === coords.length - 1 ? 'end' : 'mid'}
+            data-stack={point.y < 42 ? 'below' : 'above'}
+            style={{ left: `${point.x}%`, top: `${point.y}%` }}
+            aria-label={`${point.name}, ${formatKept(point.ms)}`}
+          >
+            <span className="week-dot" data-today={index === coords.length - 1 ? 'true' : undefined} />
+            <span className="week-tip" aria-hidden="true">
+              <span className="week-tip-name">{point.name}</span>
+              <span className="week-tip-time">{formatKept(point.ms)}</span>
+            </span>
+          </button>
         ))}
-      </svg>
+      </div>
       <div className="week-days" aria-hidden="true">
         {coords.map((point, index) => (
           <span key={`${point.label}-${index}`}>{point.label}</span>

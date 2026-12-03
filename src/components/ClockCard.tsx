@@ -1,11 +1,12 @@
 // One project card.
 //
 // The front is the dial: countdown or stopwatch. The button in the middle of
-// the ring pauses and resumes. The arrow in the header swaps those two faces.
-// That swap is animated here and applied immediately in `onFlip`, so the
-// digits leave the previous face's time at once instead of holding it for the
-// length of the animation. Flip, beside Reset, turns the card over to the
-// kept-time stats.
+// the ring pauses and resumes. Under the digits, one row holds the mode swap,
+// the focus checkbox, and reset. Stats sits at the top right and turns the
+// card over. The mode swap is animated
+// here and applied immediately in `onFlip`, so the digits leave the previous
+// face's time at once instead of holding it for the length of the animation.
+// The stats button turns the card over to the kept-time page.
 //
 // Turning the card does not pause the clock and does not count as a mode
 // swap. `turned` is local UI state and is not saved.
@@ -21,7 +22,9 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import type { Clock, ClockKind } from '../types'
@@ -104,6 +107,8 @@ export function ClockCard({
   const [settled, setSettled] = useState(false)
   const [turning, setTurning] = useState(false)
   const facesRef = useRef<HTMLDivElement>(null)
+  const hintRef = useRef<HTMLDivElement>(null)
+  const hintTimer = useRef<number | null>(null)
   const [flipPhase, setFlipPhase] = useState<'out' | 'in' | null>(null)
   const flipTimers = useRef<number[]>([])
   // Set for the commit that follows Reset. A wheel unmount can still emit a
@@ -114,8 +119,52 @@ export function ClockCard({
   useEffect(() => {
     return () => {
       for (const id of flipTimers.current) window.clearTimeout(id)
+      if (hintTimer.current != null) window.clearTimeout(hintTimer.current)
     }
   }, [])
+
+  // The hint waits until the pointer has rested. Movement starts the wait
+  // over, and the label pops in below that resting spot.
+  function clearHintTimer() {
+    if (hintTimer.current == null) return
+    window.clearTimeout(hintTimer.current)
+    hintTimer.current = null
+  }
+
+  function hideHint() {
+    clearHintTimer()
+    if (hintRef.current) hintRef.current.hidden = true
+  }
+
+  function scheduleHint(button: HTMLElement, x: number, y: number) {
+    clearHintTimer()
+    const text = button.dataset.hint
+    if (!text) return
+    const belowButton = button.getBoundingClientRect().bottom + 4
+    const top = Math.max(y + 16, belowButton)
+    hintTimer.current = window.setTimeout(() => {
+      hintTimer.current = null
+      placeHint(hintRef.current, text, x, top)
+    }, 500)
+  }
+
+  function moveHint(event: ReactMouseEvent<HTMLElement>) {
+    const button = event.target instanceof Element ? event.target.closest('button[data-hint]') : null
+    if (!(button instanceof HTMLElement) || !button.dataset.hint) {
+      hideHint()
+      return
+    }
+    if (hintRef.current && !hintRef.current.hidden && hintRef.current.textContent === button.dataset.hint) return
+    if (hintRef.current) hintRef.current.hidden = true
+    scheduleHint(button, event.clientX, event.clientY)
+  }
+
+  function focusHint(event: ReactFocusEvent<HTMLElement>) {
+    const button = event.target instanceof Element ? event.target.closest('button[data-hint]') : null
+    if (!(button instanceof HTMLElement)) return
+    const rect = button.getBoundingClientRect()
+    scheduleHint(button, rect.left + rect.width / 2, rect.bottom)
+  }
 
   // Cleared after paint, so it covers the reset commit's layout effects and
   // nothing later. A new wheel opened afterwards edits normally.
@@ -280,6 +329,12 @@ export function ClockCard({
           ? `${clock.label}, kept time`
           : `${clock.label}, ${countingUp ? 'Counting up' : 'Counting down'}, ${statusLabel}, ${formatClock(shownMs, clock.mode)}`
       }
+      onMouseOver={moveHint}
+      onMouseMove={moveHint}
+      onMouseLeave={hideHint}
+      onFocus={focusHint}
+      onBlur={hideHint}
+      onPointerDown={hideHint}
     >
       <div className="card-scene">
         <div
@@ -341,13 +396,15 @@ export function ClockCard({
           </div>
           <ClockTitle label={clock.label} onChange={onTitleChange} />
         </div>
-        <div className="card-tools">
-          <FocusToggle label={clock.label} pressed={clock.focus} onChange={onFocus} />
-          <TurnButton
-            label={countingUp ? `Count down for ${clock.label}` : `Count up for ${clock.label}`}
-            onClick={flipClock}
-          />
-        </div>
+        <button
+          type="button"
+          className="corner-action"
+          aria-label={`Show kept time for ${clock.label}`}
+          data-hint="Stats"
+          onClick={showBack}
+        >
+          <DataIcon />
+        </button>
       </div>
 
       <div className="clock-stage">
@@ -424,22 +481,21 @@ export function ClockCard({
         </div>
       </div>
 
-      <div className="actions">
-        <button
-          type="button"
-          className="btn btn-secondary"
-          aria-label={`Show kept time for ${clock.label}`}
-          onClick={showBack}
-        >
-          Flip
-        </button>
+      <div className="actions dial-actions">
+        <TurnButton
+          label={countingUp ? `Count down for ${clock.label}` : `Count up for ${clock.label}`}
+          hint={countingUp ? 'Countdown' : 'Stopwatch'}
+          onClick={flipClock}
+        />
+        <FocusToggle label={clock.label} pressed={clock.focus} onChange={onFocus} />
         <button
           type="button"
           className={finished ? 'btn btn-primary' : 'btn btn-secondary'}
           aria-label={`Reset ${clock.label}`}
+          data-hint="Reset"
           onClick={resetClock}
         >
-          Reset
+          <ResetIcon />
         </button>
       </div>
           </div>
@@ -455,8 +511,24 @@ export function ClockCard({
           </div>
         </div>
       </div>
+      <div className="cursor-hint" ref={hintRef} hidden aria-hidden="true" />
     </article>
   )
+}
+
+function placeHint(hint: HTMLDivElement | null, text: string, x: number, y: number) {
+  if (!hint) return
+  hint.textContent = text
+  hint.style.left = `${x}px`
+  hint.style.top = `${y}px`
+  hint.hidden = false
+  const box = hint.getBoundingClientRect()
+  const card = hint.closest('article')?.getBoundingClientRect()
+  if (!card) return
+  let shift = 0
+  if (box.right > card.right - 8) shift = card.right - 8 - box.right
+  if (box.left + shift < card.left + 8) shift = card.left + 8 - box.left
+  if (shift) hint.style.left = `${x + shift}px`
 }
 
 type TimePart = 'hours' | 'minutes' | 'seconds'
@@ -467,6 +539,45 @@ const PART_LABEL: Record<TimePart, string> = {
   hours: 'Hours',
   minutes: 'Minutes',
   seconds: 'Seconds',
+}
+
+function DataIcon() {
+  return (
+    <svg className="data-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="5.5" cy="7" r="1.35" fill="currentColor" />
+      <circle cx="5.5" cy="12" r="1.35" fill="currentColor" />
+      <circle cx="5.5" cy="17" r="1.35" fill="currentColor" />
+      <path
+        d="M9.5 7H19.5M9.5 12H19.5M9.5 17H19.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+function ResetIcon() {
+  return (
+    <svg className="reset-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M7.4 7.6a6.4 6.4 0 1 1-1.6 5.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M7.4 4.2v4.2H11.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
 }
 
 function PlayIcon() {

@@ -4,8 +4,8 @@
 // under it. A line under those shows each day's running time for the past
 // week. Unbroken is the other view: the rate of focused countdowns that
 // reached zero without a pause, reset, edit, or flip. The radio only switches
-// the view. Accumulate records every running minute. Unbroken records a
-// countdown only while focus is on.
+// the view. The clock button in the top right turns back to the dial. Archive
+// stays in the bottom row.
 //
 // An open attempt is shown as a provisional success so the rate moves as soon
 // as a clean focused run starts, and falls back if that run is interrupted.
@@ -40,10 +40,22 @@ export function ClockBack({ clock, now, onKind, onArchive, onTurn, onTitleChange
   return (
     <div className="card card-face card-back">
       <div className="card-top">
+        <span className="card-top-space" aria-hidden="true" />
         <div className="card-heading">
-          <ClockIcon icon={clock.icon} className="card-icon" />
+          <span className="icon-slot">
+            <ClockIcon icon={clock.icon} className="card-icon" />
+          </span>
           <ClockTitle label={clock.label} onChange={onTitleChange} />
         </div>
+        <button
+          type="button"
+          className="corner-action"
+          aria-label={`Show the clock for ${clock.label}`}
+          data-hint="Clock"
+          onClick={onTurn}
+        >
+          <ClockFaceIcon />
+        </button>
       </div>
 
       <div className="segment insight-kind" role="radiogroup" aria-label={`How ${clock.label} keeps time`}>
@@ -102,25 +114,56 @@ export function ClockBack({ clock, now, onKind, onArchive, onTurn, onTitleChange
           </>
         )}
       </div>
-      <div className="actions">
-        <button
-          type="button"
-          className="btn btn-secondary"
-          aria-label={`Show the clock for ${clock.label}`}
-          onClick={onTurn}
-        >
-          Flip
-        </button>
+      <div className="actions dial-actions back-actions">
         <button
           type="button"
           className="btn btn-secondary"
           aria-label={`Archive ${clock.label}`}
+          data-hint="Archive"
           onClick={onArchive}
         >
-          Archive
+          <ArchiveIcon />
         </button>
       </div>
     </div>
+  )
+}
+
+function ClockFaceIcon() {
+  return (
+    <svg className="face-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="7.25" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      <path
+        d="M12 8.4V12.2l2.5 1.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function ArchiveIcon() {
+  return (
+    <svg className="archive-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M4.2 9.4h15.6v8.1a1.4 1.4 0 0 1-1.4 1.4H5.6a1.4 1.4 0 0 1-1.4-1.4V9.4z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M3.4 6.2h17.2v3.2H3.4z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path d="M10 13.3h4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
   )
 }
 
@@ -304,10 +347,12 @@ export function DeleteButton({ label, onDelete }: { label: string; onDelete: () 
 // of the Unbroken rate.
 export function FocusToggle({
   label,
+  hint = 'Focus',
   pressed,
   onChange,
 }: {
   label: string
+  hint?: string
   pressed: boolean
   onChange: (focus: boolean) => void
 }) {
@@ -318,7 +363,7 @@ export function FocusToggle({
       role="checkbox"
       aria-checked={pressed}
       aria-label={`Focus mode for ${label}`}
-      title={pressed ? 'Focus on' : 'Focus off'}
+      data-hint={hint}
       onClick={() => onChange(!pressed)}
     >
       <svg className="focus-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -350,15 +395,24 @@ export function FocusToggle({
 // Swaps countdown and stopwatch. The mark is the two circling arrows.
 export function TurnButton({
   label,
+  hint,
   pressed = false,
   onClick,
 }: {
   label: string
+  hint?: string
   pressed?: boolean
   onClick: () => void
 }) {
   return (
-    <button type="button" className="turn-card" aria-pressed={pressed} aria-label={label} onClick={onClick}>
+    <button
+      type="button"
+      className="turn-card"
+      aria-pressed={pressed}
+      aria-label={label}
+      data-hint={hint}
+      onClick={onClick}
+    >
       <svg className="flip-icon" viewBox="0 0 24 24" aria-hidden="true">
         <path
           d="M4.5 8.4c2.3-2.5 5.4-3.7 8.4-3.2 2.3.4 4.2 1.7 5.3 3.5"

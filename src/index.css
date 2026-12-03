@@ -961,13 +961,6 @@ input::placeholder {
   transform: none;
 }
 
-.card-tools {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex: 0 0 auto;
-}
-
 .turn-card {
   appearance: none;
   width: 32px;
@@ -1882,6 +1875,108 @@ html[data-theme='signal'] .status {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-top: 8px;
+}
+
+.dial-actions {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.dial-actions.back-actions {
+  grid-template-columns: 1fr;
+}
+
+.corner-action {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.corner-action:hover {
+  background: var(--hover);
+}
+
+.card-top-space {
+  width: 22px;
+  flex: 0 0 auto;
+}
+
+.icon-slot {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+
+.dial-actions > button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+.cursor-hint {
+  position: fixed;
+  z-index: 30;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.cursor-hint[hidden] {
+  display: none;
+}
+
+.dial-actions .turn-card,
+.dial-actions .focus-toggle {
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  color: var(--ink);
+}
+
+.dial-actions .focus-toggle {
+  color: var(--muted);
+}
+
+.dial-actions .focus-toggle:hover {
+  color: var(--ink);
+}
+
+.dial-actions .focus-toggle[aria-checked='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dial-actions .focus-toggle[aria-checked='true']:hover {
+  color: var(--accent);
+}
+
+.data-icon,
+.reset-icon,
+.face-icon,
+.archive-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
 }
 
 .span {

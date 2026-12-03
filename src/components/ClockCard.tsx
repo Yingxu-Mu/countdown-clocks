@@ -12,8 +12,9 @@
 //
 // The ring and the digits share one number from `displayClock`. On the
 // stopwatch the ring's lap is the countdown's `durationMs` and wraps; the
-// digits show the total elapsed, so after Reset they read 00:00:00 while the
-// ring starts empty.
+// digits show the total elapsed and are not editable, so after Reset they
+// read 00:00:00 while the ring starts empty. Only the countdown opens the
+// number wheel.
 
 import {
   useEffect,
@@ -209,8 +210,9 @@ export function ClockCard({
   const finished = (!countingUp && clock.status === 'done') || capped
 
   // Opening a part snapshots the live time into the draft first. Clicking the
-  // part that is already open closes the wheel.
+  // part that is already open closes the wheel. The stopwatch has no wheel.
   function choosePart(part: TimePart) {
+    if (countingUp) return
     if (editingPart === null) setDraftParts(splitTime(shownMs, countingUp))
     setEditingPart((current) => (current === part ? null : part))
   }
@@ -397,15 +399,19 @@ export function ClockCard({
                       :
                     </span>
                   ) : null}
-                  <button
-                    type="button"
-                    className="time-part"
-                    aria-pressed={editingPart === part}
-                    aria-label={`${PART_LABEL[part]} for ${clock.label}`}
-                    onClick={() => choosePart(part)}
-                  >
-                    {String(shown[part]).padStart(2, '0')}
-                  </button>
+                  {countingUp ? (
+                    <span className="time-part">{String(shown[part]).padStart(2, '0')}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="time-part"
+                      aria-pressed={editingPart === part}
+                      aria-label={`${PART_LABEL[part]} for ${clock.label}`}
+                      onClick={() => choosePart(part)}
+                    >
+                      {String(shown[part]).padStart(2, '0')}
+                    </button>
+                  )}
                 </span>
               ))}
             </div>

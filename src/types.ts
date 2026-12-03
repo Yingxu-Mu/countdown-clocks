@@ -52,7 +52,7 @@ export type Clock = {
   remainingMs: number
   // Absolute deadline for a running countdown. Null unless that face is running.
   endsAt: number | null
-  // Stopwatch time banked at the last pause or edit. While running, add
+  // Stopwatch time banked at the last pause. While running, add
   // `now - runStartedAt`. Resetting the stopwatch sets this back to 0.
   // Resetting the countdown does not touch it.
   elapsedMs: number

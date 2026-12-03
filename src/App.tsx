@@ -8,7 +8,8 @@
 // restores `durationMs` and leaves the stopwatch alone.
 //
 // New clocks are appended, start paused, and begin at five minutes. Editing the
-// dial never starts a clock by itself.
+// countdown dial never starts a clock by itself. The stopwatch digits cannot
+// be edited; that face only moves while it runs, and Reset returns it to 0.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { createId, nextLabel, settleClocks, summarize } from './clocks'
@@ -427,31 +428,20 @@ export default function App() {
     setClocks((current) => current.map((clock) => (clock.id === id ? { ...clock, icon } : clock)))
   }
 
-  // A wheel or typed edit. Does not start a paused clock.
-  // Stopwatch: the typed total replaces `elapsedMs`. At the cap, it pauses.
-  // Countdown: a fresh or finished clock adopts the typed length as its new
-  // duration. A clock already underway keeps the longer of the old duration
-  // and the new remaining, so shortening the time left does not shrink the
-  // lap the stopwatch ring is measured against. Typing 0 is a manual finish:
-  // it is pre-seeded in `finishedIds` so it neither chimes nor counts as a
-  // success.
+  // A wheel edit on the countdown. Does not start a paused clock, and does
+  // nothing while the stopwatch is showing. A fresh or finished countdown
+  // adopts the typed length as its new duration. A countdown already underway
+  // keeps the longer of the old duration and the new remaining, so shortening
+  // the time left does not shrink the lap the stopwatch ring is measured
+  // against. Typing 0 is a manual finish: it is pre-seeded in `finishedIds`
+  // so it neither chimes nor counts as a success.
   function updateTime(id: string, totalSeconds: number) {
     const time = Date.now()
     setNow(time)
     const next = Math.min(MAX_DURATION_MS, Math.max(0, Math.round(totalSeconds) * 1000))
     setClocks((current) =>
       current.map((clock) => {
-        if (clock.id !== id) return clock
-        if (clock.mode === 'up') {
-          const elapsedMs = next
-          if (elapsedMs >= MAX_DURATION_MS) {
-            return { ...noteEdit(clock, time, false), elapsedMs: MAX_DURATION_MS, runStartedAt: null, status: 'paused' }
-          }
-          if (clock.status === 'running') {
-            return { ...noteEdit(clock, time, true), elapsedMs, runStartedAt: time, status: 'running' }
-          }
-          return { ...noteEdit(clock, time, false), elapsedMs, runStartedAt: null, status: 'paused' }
-        }
+        if (clock.id !== id || clock.mode === 'up') return clock
         if (next <= 0) {
           heardFinish(id)
           return { ...noteEdit(clock, time, false), remainingMs: 0, endsAt: null, status: 'done' }

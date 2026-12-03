@@ -1777,11 +1777,14 @@ input.wheel-input:focus {
   letter-spacing: inherit;
   font-variant-numeric: inherit;
   line-height: inherit;
+}
+
+button.time-part {
   cursor: pointer;
 }
 
-.time-part:hover,
-.time-part[aria-pressed='true'] {
+button.time-part:hover,
+button.time-part[aria-pressed='true'] {
   color: var(--accent);
 }
 

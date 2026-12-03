@@ -1,5 +1,5 @@
 import { noteDone, notePause } from './ledger'
-import { MAX_DURATION_MS, finiteMs } from './time'
+import { MAX_DURATION_MS, countdownElapsedMs, finiteMs } from './time'
 import type { Clock } from './types'
 
 export function createId(): string {
@@ -18,13 +18,48 @@ export function nextLabel(clocks: readonly Clock[]): string {
   return `Clock ${index}`
 }
 
+// A countdown that reaches zero without being stopped keeps going on the
+// stopwatch. The dial starts at the time the countdown already counted, then
+// adds everything after the deadline, so the readout is the whole session.
+// The countdown itself is settled first, so a focused run can still become an
+// Unbroken success at the moment it reached zero. The total is capped at
+// 99:59:59, same as any other stopwatch.
+function carryCountdown(clock: Clock, now: number): Clock {
+  const endsAt = clock.endsAt ?? now
+  const done = noteDone(clock, endsAt)
+  const counted = countdownElapsedMs(clock, endsAt)
+  const overtime = Math.max(0, now - endsAt)
+  const room = MAX_DURATION_MS - counted
+  const carried = {
+    ...done,
+    mode: 'up' as const,
+    remainingMs: 0,
+    endsAt: null,
+    elapsedMs: counted,
+    runStartedAt: endsAt,
+    accruedFrom: endsAt,
+    status: 'running' as const,
+  }
+  if (overtime < room) return carried
+  if (room <= 0) {
+    return { ...carried, status: 'paused', elapsedMs: MAX_DURATION_MS, runStartedAt: null, accruedFrom: null }
+  }
+  const capAt = endsAt + room
+  return {
+    ...notePause(carried, capAt),
+    status: 'paused',
+    elapsedMs: MAX_DURATION_MS,
+    runStartedAt: null,
+  }
+}
+
 // Close clocks whose deadline passed while the tab was in the background or
 // between the 100ms ticks. Returns the same array when nothing changed so
 // React can skip the render.
 //
 // A stopwatch that reaches 99:59:59 is paused, not marked done, and it does
-// not chime. A countdown whose `endsAt` has passed is the only path that
-// counts an Unbroken success, and only when that run had focus on. The finish
+// not chime. A countdown whose `endsAt` has passed counts an Unbroken success
+// when that run had focus on, then keeps running as a stopwatch. The finish
 // sound plays afterwards.
 export function settleClocks(clocks: readonly Clock[], now: number): Clock[] {
   let changed = false
@@ -45,12 +80,7 @@ export function settleClocks(clocks: readonly Clock[], now: number): Clock[] {
       }
     } else if (clock.mode !== 'up' && clock.status === 'running' && clock.endsAt != null && clock.endsAt <= now) {
       changed = true
-      return {
-        ...noteDone(clock, clock.endsAt),
-        status: 'done' as const,
-        remainingMs: 0,
-        endsAt: null,
-      }
+      return carryCountdown(clock, now)
     }
     return clock
   })

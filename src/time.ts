@@ -33,9 +33,22 @@ export function displayRemaining(clock: Clock, now: number): number {
   return finiteMs(clock.endsAt - now)
 }
 
+// How much of the countdown has already been counted. A full run to zero is
+// the countdown's length. A switch in the middle is the length minus the time
+// still left. The stopwatch uses this as its starting point so the dial keeps
+// showing the whole session.
+export function countdownElapsedMs(clock: Clock, now: number): number {
+  const remaining =
+    clock.status === 'running' && clock.endsAt != null && Number.isFinite(clock.endsAt)
+      ? Math.max(0, clock.endsAt - now)
+      : finiteMs(clock.remainingMs)
+  return Math.min(MAX_DURATION_MS, Math.max(0, finiteMs(clock.durationMs) - finiteMs(remaining)))
+}
+
 // Stopwatch shown on the dial. This is only `elapsedMs` plus the open run.
-// It never falls back to the countdown's remaining time or duration, so a
-// fresh stopwatch reads 00:00:00 even when the countdown is sitting at 5:00.
+// Switching over from a countdown copies the counted time into `elapsedMs`
+// first, so this readout is the whole session and not just the time after
+// the switch.
 export function displayElapsed(clock: Clock, now: number): number {
   const elapsedMs = finiteMs(clock.elapsedMs)
   if (clock.status !== 'running' || clock.runStartedAt == null || !Number.isFinite(clock.runStartedAt)) {

@@ -1,10 +1,11 @@
 // The clock list, the 100ms tick, and every mutation of a clock.
 //
-// Two time bases live on each clock and are updated independently:
+// Two time bases live on each clock:
 //   countdown — `remainingMs` while paused, `endsAt` while running
 //   stopwatch — `elapsedMs` while paused, `elapsedMs + (now - runStartedAt)` while running
-// Flipping pauses the face that was showing and does not copy one base into the
-// other. Resetting the stopwatch sets `elapsedMs` to 0. Resetting the countdown
+// Switching to the stopwatch keeps the time the countdown already counted, then
+// continues from there. Switching back does not change the countdown that was
+// saved. Resetting the stopwatch sets `elapsedMs` to 0. Resetting the countdown
 // restores `durationMs` and leaves the stopwatch alone.
 //
 // New clocks are appended, start paused, and begin at five minutes. Editing the
@@ -23,7 +24,7 @@ import { freshLedger, noteEdit, noteFlip, noteFocus, noteKind, notePause, noteRe
 import { playSound, prepareSound, primeAudio, unlockSound } from './sounds'
 import { indexUnderPoint, type FrozenSlot } from './reorder'
 import { loadClocks, loadSettings, saveClocks, saveSettings, subscribeStorage } from './storage'
-import { MAX_DURATION_MS, finiteMs, rememberDuration } from './time'
+import { MAX_DURATION_MS, countdownElapsedMs, finiteMs, rememberDuration } from './time'
 import type { Clock, ClockKind, SoundId, ThemeId } from './types'
 
 // Painted into `<meta name="theme-color">` so the browser chrome matches the theme.
@@ -138,7 +139,9 @@ export default function App() {
   // First render only. Later done-clocks are added by the sound effect below.
   if (finishedIds.current === null) {
     finishedIds.current = new Set(
-      clocks.filter((clock) => clock.status === 'done').map((clock) => clock.id),
+      clocks
+        .filter((clock) => clock.status === 'done' || (clock.mode === 'up' && clock.remainingMs <= 0))
+        .map((clock) => clock.id),
     )
   }
 
@@ -233,11 +236,12 @@ export default function App() {
     }
   }, [])
 
-  // Play the finish tone only when a clock newly becomes `done`. A stopwatch
-  // whose countdown remaining is already 0 is excluded from the "clear the id"
-  // branch so flipping back and forth cannot re-arm the chime. Manual zero
-  // calls `heardFinish` before the done state is committed, so this effect
-  // finds the id already seen and stays quiet.
+  // Play the finish tone when a countdown reaches zero. That includes a run
+  // that carries straight onto the stopwatch: it is still running, with the
+  // countdown remaining at 0. A stopwatch already in that shape is kept in
+  // `seen`, so flipping back and forth cannot re-arm the chime. Manual zero
+  // calls `heardFinish` before the state is committed, so this effect finds
+  // the id already seen and stays quiet.
   useEffect(() => {
     const seen = finishedIds.current
     if (!seen) return
@@ -247,7 +251,8 @@ export default function App() {
     }
     let justFinished = false
     for (const clock of clocks) {
-      if (clock.status === 'done') {
+      const carried = clock.mode === 'up' && clock.remainingMs <= 0 && clock.status === 'running'
+      if (clock.status === 'done' || carried) {
         if (!seen.has(clock.id)) {
           seen.add(clock.id)
           justFinished = true
@@ -378,8 +383,9 @@ export default function App() {
   }
 
   // Swap countdown and stopwatch. Always pauses. The running face's live time
-  // is written back into its snapshot first (`elapsedMs` or `remainingMs`) so
-  // nothing is lost, and the other face is not modified. Coming back to a
+  // is written back into its snapshot first (`elapsedMs` or `remainingMs`).
+  // Moving onto the stopwatch starts from the time the countdown has already
+  // counted, unless the stopwatch is already further along. Coming back to a
   // countdown that had already reached zero shows Done rather than 00:00:00
   // with a Start button.
   function flipClock(id: string) {
@@ -407,11 +413,12 @@ export default function App() {
           clock.status === 'running' && clock.endsAt != null
             ? Math.max(0, clock.endsAt - time)
             : clock.remainingMs
+        const counted = countdownElapsedMs({ ...clock, remainingMs }, time)
         return {
           ...noted,
           mode: 'up',
           remainingMs: finiteMs(remainingMs),
-          elapsedMs: finiteMs(clock.elapsedMs),
+          elapsedMs: Math.min(MAX_DURATION_MS, Math.max(finiteMs(clock.elapsedMs), counted)),
           endsAt: null,
           runStartedAt: null,
           status: 'paused',

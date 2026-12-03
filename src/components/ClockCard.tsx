@@ -14,8 +14,8 @@
 // The ring and the digits share one number from `displayClock`. On the
 // stopwatch the ring's lap is the countdown's `durationMs` and wraps; the
 // digits show the total elapsed and are not editable, so after Reset they
-// read 00:00:00 while the ring starts empty. Only the countdown opens the
-// number wheel.
+// read 00:00:00 while the ring starts empty. Countdown digits are typed in
+// place. The play button stays in the middle of the ring.
 
 import {
   useEffect,
@@ -32,10 +32,9 @@ import { MAX_DURATION_MS, displayClock, formatClock } from '../time'
 import { ClockBack, ClockTitle, FocusToggle, TurnButton } from './ClockBack'
 import { ClockIcon } from './ClockIcon'
 import { IconChooser } from './IconChooser'
-import { NumberWheel } from './NumberWheel'
 
-// The SVG ring is 120px. The CSS face is 148px, and the number wheel is the
-// same 148px, so opening the wheel does not change the card height.
+// The SVG ring is 120px. The CSS face is 148px and always holds the ring
+// and the play button.
 const SIZE = 120
 const STROKE = 8
 const RADIUS = (SIZE - STROKE) / 2
@@ -84,21 +83,23 @@ export function ClockCard({
   onReorderKeyDown,
 }: ClockCardProps) {
   const [editingIcon, setEditingIcon] = useState(false)
-  const [editingPart, setEditingPart] = useState<TimePart | null>(null)
+  // Which countdown digit is being typed. `draft` freezes all three parts for
+  // that visit so a running clock does not change the other digits mid-entry.
+  // `partial` is the raw digits of the focused part before the entry is done.
+  const [focused, setFocused] = useState<TimePart | null>(null)
+  const [partial, setPartial] = useState<string | null>(null)
+  const [draft, setDraft] = useState<SplitTime | null>(null)
   // `seenMode` lets us notice a countdown/stopwatch swap during render and
-  // drop the open wheel before paint. Otherwise one frame would keep showing
-  // the previous face's hours, minutes, and seconds.
+  // drop an in-progress entry before paint.
   const [seenMode, setSeenMode] = useState(clock.mode)
   const countingUp = clock.mode === 'up'
-  const [draftParts, setDraftParts] = useState(() => splitTime(clock.remainingMs, countingUp))
   if (clock.mode !== seenMode) {
     setSeenMode(clock.mode)
-    setEditingPart(null)
-    setDraftParts(splitTime(displayClock(clock, now), countingUp))
+    setFocused(null)
+    setPartial(null)
+    setDraft(null)
   }
   const editorRef = useRef<HTMLDivElement>(null)
-  const faceRef = useRef<HTMLDivElement>(null)
-  const timeRef = useRef<HTMLDivElement>(null)
   // Card-turn state. `settled` means the animation finished and the hidden face
   // can ignore pointer events. The front stays in normal flow (visibility
   // hidden when settled) so the card keeps the face height; the back is
@@ -111,10 +112,6 @@ export function ClockCard({
   const hintTimer = useRef<number | null>(null)
   const [flipPhase, setFlipPhase] = useState<'out' | 'in' | null>(null)
   const flipTimers = useRef<number[]>([])
-  // Set for the commit that follows Reset. A wheel unmount can still emit a
-  // scroll-driven onChange in that commit; ignoring it stops the old draft
-  // (often the countdown's time) from being written back over the reset.
-  const suppressTimeEdit = useRef(false)
 
   useEffect(() => {
     return () => {
@@ -165,12 +162,6 @@ export function ClockCard({
     const rect = button.getBoundingClientRect()
     scheduleHint(button, rect.left + rect.width / 2, rect.bottom)
   }
-
-  // Cleared after paint, so it covers the reset commit's layout effects and
-  // nothing later. A new wheel opened afterwards edits normally.
-  useEffect(() => {
-    suppressTimeEdit.current = false
-  })
 
   // Disable the transition, snap to the start of the turn, then turn it back
   // on and set the destination on the next frame. Without the double
@@ -250,36 +241,83 @@ export function ClockCard({
   const fresh = countingUp ? shownMs === 0 : shownMs === clock.durationMs
   const runLabel = clock.status === 'running' ? 'Pause' : fresh ? 'Start' : 'Resume'
   const statusLabel = urgent ? 'Ending' : clock.status === 'running' ? 'Running' : clock.status === 'paused' ? 'Paused' : 'Done'
-  // While a wheel is open, the digits show the draft so they track the wheel
-  // before the parent state comes back. After a mode change in this same
-  // render, `seenMode` is still the old mode until the restart, so the draft
-  // is ignored and the new face's live time is shown instead.
-  const shown =
-    editingPart && clock.mode === seenMode ? draftParts : splitTime(shownMs, countingUp)
+  // While a digit is focused, show the frozen draft. After a mode change in
+  // this same render the draft is cleared, so the new face's live time shows.
+  const shown = focused && draft && clock.mode === seenMode ? draft : splitTime(shownMs, countingUp)
   const finished = (!countingUp && clock.status === 'done') || capped
 
-  // Opening a part snapshots the live time into the draft first. Clicking the
-  // part that is already open closes the wheel. The stopwatch has no wheel.
-  function choosePart(part: TimePart) {
-    if (countingUp) return
-    if (editingPart === null) setDraftParts(splitTime(shownMs, countingUp))
-    setEditingPart((current) => (current === part ? null : part))
+  function focusPart(part: TimePart) {
+    setFocused(part)
+    setPartial(null)
+    setDraft((current) => current ?? splitTime(shownMs, false))
   }
 
-  function changePart(next: number) {
-    if (suppressTimeEdit.current || !editingPart) return
-    const parts = { ...draftParts, [editingPart]: next }
-    setDraftParts(parts)
+  function blurPart(event: ReactFocusEvent<HTMLInputElement>) {
+    const next = event.relatedTarget
+    const group = event.currentTarget.closest('.time')
+    if (next instanceof Node && group?.contains(next)) return
+    setFocused(null)
+    setPartial(null)
+    setDraft(null)
+  }
+
+  // The first digit of a value that could still grow (typing "1" when 59 is
+  // legal) waits for the next digit. A digit that cannot be a tens place
+  // ("7" when the max is 59) commits immediately and selects for the next entry.
+  function typePart(part: TimePart, raw: string, input: HTMLInputElement) {
+    const max = part === 'hours' ? 99 : 59
+    const typed = raw.replace(/\D/g, '').slice(0, 2)
+    const base = draft ?? splitTime(shownMs, false)
+    if (typed === '') {
+      setFocused(part)
+      setPartial('')
+      setDraft(base)
+      return
+    }
+    const next = Number(typed)
+    if (next > max) return
+    const parts = { ...base, [part]: next }
+    setFocused(part)
+    setDraft(parts)
     onTimeChange(parts.hours * 3600 + parts.minutes * 60 + parts.seconds)
+    const done = typed.length >= 2 || next * 10 > max
+    if (!done) {
+      setPartial(typed)
+      return
+    }
+    setPartial(null)
+    requestAnimationFrame(() => input.select())
   }
 
-  // Close the wheel and zero its draft before the parent reset lands, so the
-  // label cannot keep showing the previous digits. On the stopwatch that draft
-  // is 0. On the countdown it is the set length, which is what reset restores.
+  function keyPart(part: TimePart, event: ReactKeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Escape') {
+      event.currentTarget.blur()
+      return
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      setPartial(null)
+      event.currentTarget.select()
+      return
+    }
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    event.preventDefault()
+    const max = part === 'hours' ? 99 : 59
+    const base = draft ?? splitTime(shownMs, false)
+    const current = partial != null && partial !== '' ? Number(partial) : base[part]
+    const next = Math.min(max, Math.max(0, current + (event.key === 'ArrowUp' ? 1 : -1)))
+    const parts = { ...base, [part]: next }
+    setPartial(null)
+    setDraft(parts)
+    onTimeChange(parts.hours * 3600 + parts.minutes * 60 + parts.seconds)
+    const input = event.currentTarget
+    requestAnimationFrame(() => input.select())
+  }
+
   function resetClock() {
-    suppressTimeEdit.current = true
-    setEditingPart(null)
-    setDraftParts(countingUp ? { hours: 0, minutes: 0, seconds: 0 } : splitTime(clock.durationMs, false))
+    setFocused(null)
+    setPartial(null)
+    setDraft(null)
     onReset()
   }
 
@@ -299,25 +337,6 @@ export function ClockCard({
       window.removeEventListener('pointerdown', onPointer)
     }
   }, [editingIcon])
-
-  useEffect(() => {
-    if (!editingPart) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setEditingPart(null)
-    }
-    const onPointer = (event: PointerEvent) => {
-      const target = event.target
-      if (!(target instanceof Node)) return
-      if (faceRef.current?.contains(target) || timeRef.current?.contains(target)) return
-      setEditingPart(null)
-    }
-    window.addEventListener('keydown', onKey)
-    window.addEventListener('pointerdown', onPointer)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('pointerdown', onPointer)
-    }
-  }, [editingPart])
 
   return (
     <article
@@ -409,32 +428,22 @@ export function ClockCard({
 
       <div className="clock-stage">
         <div className="clock-body" data-flip={flipPhase ?? undefined}>
-          <div className="face" ref={faceRef}>
-            {editingPart ? (
-              <NumberWheel
-                key={editingPart}
-                label={PART_LABEL[editingPart]}
-                value={draftParts[editingPart]}
-                max={editingPart === 'hours' ? 99 : 59}
-                onChange={changePart}
+          <div className="face">
+            <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
+              <circle className="ring-track" cx={CENTER} cy={CENTER} r={RADIUS} strokeWidth={STROKE} />
+              <circle
+                className="ring-value"
+                cx={CENTER}
+                cy={CENTER}
+                r={RADIUS}
+                strokeWidth={STROKE}
+                strokeLinecap={ratio > 0.02 && ratio < 0.985 ? 'round' : 'butt'}
+                strokeDasharray={CIRCUMFERENCE}
+                strokeDashoffset={CIRCUMFERENCE * (1 - ratio)}
+                transform={`rotate(-90 ${CENTER} ${CENTER})`}
               />
-            ) : (
-              <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
-                <circle className="ring-track" cx={CENTER} cy={CENTER} r={RADIUS} strokeWidth={STROKE} />
-                <circle
-                  className="ring-value"
-                  cx={CENTER}
-                  cy={CENTER}
-                  r={RADIUS}
-                  strokeWidth={STROKE}
-                  strokeLinecap={ratio > 0.02 && ratio < 0.985 ? 'round' : 'butt'}
-                  strokeDasharray={CIRCUMFERENCE}
-                  strokeDashoffset={CIRCUMFERENCE * (1 - ratio)}
-                  transform={`rotate(-90 ${CENTER} ${CENTER})`}
-                />
-              </svg>
-            )}
-            {editingPart || finished ? null : (
+            </svg>
+            {finished ? null : (
               <button
                 type="button"
                 className="dial-run"
@@ -448,7 +457,7 @@ export function ClockCard({
           </div>
 
           <div className="readout">
-            <div className="time" ref={timeRef}>
+            <div className="time">
               {TIME_PARTS.map((part, index) => (
                 <span key={part} className="time-group">
                   {index > 0 ? (
@@ -459,15 +468,23 @@ export function ClockCard({
                   {countingUp ? (
                     <span className="time-part">{String(shown[part]).padStart(2, '0')}</span>
                   ) : (
-                    <button
-                      type="button"
+                    <input
                       className="time-part"
-                      aria-pressed={editingPart === part}
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      spellCheck={false}
                       aria-label={`${PART_LABEL[part]} for ${clock.label}`}
-                      onClick={() => choosePart(part)}
-                    >
-                      {String(shown[part]).padStart(2, '0')}
-                    </button>
+                      value={focused === part && partial != null ? partial : String(shown[part]).padStart(2, '0')}
+                      onFocus={(event) => {
+                        focusPart(part)
+                        const input = event.currentTarget
+                        requestAnimationFrame(() => input.select())
+                      }}
+                      onBlur={blurPart}
+                      onChange={(event) => typePart(part, event.target.value, event.currentTarget)}
+                      onKeyDown={(event) => keyPart(part, event)}
+                    />
                   )}
                 </span>
               ))}
@@ -532,6 +549,8 @@ function placeHint(hint: HTMLDivElement | null, text: string, x: number, y: numb
 }
 
 type TimePart = 'hours' | 'minutes' | 'seconds'
+
+type SplitTime = Record<TimePart, number>
 
 const TIME_PARTS: readonly TimePart[] = ['hours', 'minutes', 'seconds']
 
@@ -607,7 +626,7 @@ function PauseIcon() {
 
 // Count-up floors, matching `formatClock`, so the button text and the
 // accessible name do not disagree by a second. Countdown ceils.
-function splitTime(ms: number, countingUp: boolean) {
+function splitTime(ms: number, countingUp: boolean): SplitTime {
   const safe = typeof ms === 'number' && Number.isFinite(ms) ? Math.max(0, ms) : 0
   const totalSeconds = countingUp ? Math.floor(safe / 1000) : Math.ceil(safe / 1000)
   return {

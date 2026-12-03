@@ -1597,117 +1597,6 @@ html[data-theme='ledger'] .archive-row {
   line-height: 1;
 }
 
-.wheel {
-  --wheel-item: 36px;
-  --wheel-view: var(--dial);
-  height: var(--wheel-view);
-}
-
-.wheel-window {
-  position: relative;
-  height: var(--wheel-view);
-}
-
-.wheel-band {
-  position: absolute;
-  z-index: 0;
-  left: 0;
-  right: 0;
-  top: calc((var(--wheel-view) - var(--wheel-item)) / 2);
-  height: var(--wheel-item);
-  border-radius: 10px;
-  background: var(--field);
-  pointer-events: none;
-}
-
-.wheel-scroller {
-  position: relative;
-  z-index: 1;
-  height: var(--wheel-view);
-  overflow-y: auto;
-  padding: calc((var(--wheel-view) - var(--wheel-item)) / 2) 0;
-  scrollbar-width: none;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-user-drag: none;
-  mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent);
-}
-
-.wheel-scroller::-webkit-scrollbar {
-  display: none;
-}
-
-.wheel-scroller:active {
-  cursor: grabbing;
-}
-
-.wheel-scroller:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 12px;
-}
-
-.wheel-item {
-  height: var(--wheel-item);
-  display: grid;
-  place-items: center;
-  font-family: var(--font-time);
-  font-size: 22px;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  line-height: 1;
-}
-
-.wheel-item[data-selected='true'] {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-input.wheel-input {
-  position: absolute;
-  z-index: 2;
-  left: 0;
-  right: 0;
-  top: calc((var(--wheel-view) - var(--wheel-item)) / 2);
-  width: auto;
-  height: var(--wheel-item);
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  background: var(--field);
-  color: var(--ink);
-  font-family: var(--font-time);
-  font-size: 22px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  line-height: var(--wheel-item);
-  user-select: text;
-  -webkit-user-select: text;
-  cursor: text;
-}
-
-input.wheel-input:focus {
-  border-color: transparent;
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.wheel-caption {
-  display: block;
-  margin-top: 4px;
-  text-align: center;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 .ring-track,
 .ring-value {
   fill: none;
@@ -1757,10 +1646,22 @@ input.wheel-input:focus {
 .time-group {
   display: inline-flex;
   align-items: baseline;
+  /* Same gap in both modes, and enough that a focused countdown box stops
+     short of the colon. */
+  gap: 0.06em;
+}
+
+.time-colon {
+  /* Theme tracking is negative, and that pull continues past the colon into
+     the next digits. Zero it so the gap above is the only space. */
+  letter-spacing: 0;
 }
 
 .time-part {
   appearance: none;
+  display: inline-block;
+  box-sizing: content-box;
+  width: 2ch;
   margin: 0;
   padding: 0;
   border: 0;
@@ -1770,31 +1671,40 @@ input.wheel-input:focus {
   letter-spacing: inherit;
   font-variant-numeric: inherit;
   line-height: inherit;
+  text-align: center;
 }
 
-button.time-part {
-  cursor: pointer;
+input.time-part {
+  width: 2ch;
+  min-width: 2ch;
+  max-width: 2ch;
+  height: 1em;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.08em;
+  vertical-align: baseline;
+  overflow: hidden;
+  caret-color: var(--accent);
+  cursor: text;
 }
 
-button.time-part:hover,
-button.time-part[aria-pressed='true'] {
+input.time-part:hover {
   color: var(--accent);
 }
 
-.face .wheel {
-  width: 84px;
-  margin: 0 auto;
+input.time-part:focus {
+  border-color: transparent;
+  outline: none;
+  background: var(--accent-soft);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
-.face .wheel-caption {
-  display: none;
-}
-
-html[data-wheel-drag],
-html[data-wheel-drag] * {
-  user-select: none;
-  -webkit-user-select: none;
-  cursor: grabbing;
+input.time-part::selection,
+input.time-part::-moz-selection {
+  background: transparent;
+  color: inherit;
 }
 
 .status {

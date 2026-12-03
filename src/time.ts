@@ -1,10 +1,10 @@
 import type { Clock } from './types'
 
-// The wheels only go to 99:59:59. Anything past that is clamped, and a running
+// The dial only goes to 99:59:59. Anything past that is clamped, and a running
 // stopwatch pauses at this cap instead of wrapping or chiming.
 export const MAX_DURATION_MS = (99 * 60 * 60 + 59 * 60 + 59) * 1000
 
-// Drop NaN / Infinity and keep every stored duration inside the wheel range.
+// Drop NaN / Infinity and keep every stored duration inside the dial range.
 export function finiteMs(ms: number): number {
   if (typeof ms !== 'number' || !Number.isFinite(ms)) return 0
   return Math.min(MAX_DURATION_MS, Math.max(0, ms))

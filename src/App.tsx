@@ -435,7 +435,7 @@ export default function App() {
     setClocks((current) => current.map((clock) => (clock.id === id ? { ...clock, icon } : clock)))
   }
 
-  // A wheel edit on the countdown. Does not start a paused clock, and does
+  // A typed edit on the countdown. Does not start a paused clock, and does
   // nothing while the stopwatch is showing. A fresh or finished countdown
   // adopts the typed length as its new duration. A countdown already underway
   // keeps the longer of the old duration and the new remaining, so shortening

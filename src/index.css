@@ -469,6 +469,7 @@ html[data-theme='ledger'] body {
   border: 1px solid var(--line);
   border-radius: var(--control-radius);
   background: var(--field);
+  overscroll-behavior-x: contain;
 }
 
 .style-nudge {
@@ -502,17 +503,24 @@ html[data-theme='ledger'] body {
 }
 
 .style-window {
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   flex: 0 0 auto;
+  min-width: 0;
   max-width: 100%;
+  scroll-snap-type: none;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.style-window::-webkit-scrollbar {
+  display: none;
 }
 
 .style-track {
   display: flex;
   gap: 4px;
   width: max-content;
-  transform: translateX(calc(var(--style-offset, 0px) * -1));
-  transition: transform 200ms ease;
 }
 
 .stack {

@@ -730,6 +730,7 @@ export default function App() {
                   onKind={(kind) => updateKind(clock.id, kind)}
                   onFocus={(focus) => updateFocus(clock.id, focus)}
                   onArchive={() => archiveClock(clock.id)}
+                  onDelete={() => deleteClock(clock.id)}
                   onReorderPointerDown={(event) => onReorderPointerDown(clock.id, event)}
                   onReorderPointerMove={(event) => onReorderPointerMove(clock.id, event)}
                   onReorderPointerUp={(event) => onReorderPointerUp(clock.id, event)}

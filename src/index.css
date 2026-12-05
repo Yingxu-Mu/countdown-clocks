@@ -1800,7 +1800,16 @@ html[data-theme='signal'] .status {
 }
 
 .dial-actions.back-actions {
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 1fr;
+}
+
+.dial-actions .btn[data-armed='true'],
+.dial-actions .btn[data-armed='true']:hover {
+  color: var(--warn);
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .corner-action {

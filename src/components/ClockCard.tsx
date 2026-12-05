@@ -54,6 +54,7 @@ type ClockCardProps = {
   onKind: (kind: ClockKind) => void
   onFocus: (focus: boolean) => void
   onArchive: () => void
+  onDelete: () => void
   dragging: boolean
   dragStyle?: CSSProperties
   onReorderPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void
@@ -75,6 +76,7 @@ export function ClockCard({
   onKind,
   onFocus,
   onArchive,
+  onDelete,
   dragging,
   dragStyle,
   onReorderPointerDown,
@@ -523,6 +525,7 @@ export function ClockCard({
               onKind={onKind}
               onTurn={showFront}
               onArchive={onArchive}
+              onDelete={onDelete}
               onTitleChange={onTitleChange}
             />
           </div>

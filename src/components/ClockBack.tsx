@@ -5,7 +5,7 @@
 // week. Unbroken is the other view: the rate of focused countdowns that
 // reached zero without a pause, reset, edit, or flip. The radio only switches
 // the view. The clock button in the top right turns back to the dial. Archive
-// stays in the bottom row.
+// and delete share the bottom row. Delete asks for a second click.
 //
 // An open attempt is shown as a provisional success so the rate moves as soon
 // as a clean focused run starts, and falls back if that run is interrupted.
@@ -21,11 +21,12 @@ type ClockBackProps = {
   now: number
   onKind: (kind: ClockKind) => void
   onArchive: () => void
+  onDelete: () => void
   onTurn: () => void
   onTitleChange: (label: string) => void
 }
 
-export function ClockBack({ clock, now, onKind, onArchive, onTurn, onTitleChange }: ClockBackProps) {
+export function ClockBack({ clock, now, onKind, onArchive, onDelete, onTurn, onTitleChange }: ClockBackProps) {
   const unbroken = clock.kind === 'continuous'
   // Count the in-progress clean run as a success for the percentage only.
   // The stored `successes` value is not incremented until the countdown ends.
@@ -124,6 +125,7 @@ export function ClockBack({ clock, now, onKind, onArchive, onTurn, onTitleChange
         >
           <ArchiveIcon />
         </button>
+        <DeleteButton label={clock.label} onDelete={onDelete} icon />
       </div>
     </div>
   )
@@ -141,6 +143,29 @@ function ClockFaceIcon() {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+    </svg>
+  )
+}
+
+function TrashIcon() {
+  return (
+    <svg className="archive-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5.2 7.4h13.6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      <path
+        d="M9.2 7.3V5.7c0-.6.5-1.1 1.1-1.1h3.4c.6 0 1.1.5 1.1 1.1v1.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M7.3 7.4l.7 11c.06.7.64 1.2 1.34 1.2h5.32c.7 0 1.28-.5 1.34-1.2l.7-11"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path d="M10.3 11.2v5M13.7 11.2v5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
     </svg>
   )
 }
@@ -299,9 +324,18 @@ export function ClockTitle({ label, onChange }: { label: string; onChange: (labe
   )
 }
 
-// First click arms the button. A second click deletes the filed project.
-// Escape, or a press anywhere else, cancels it.
-export function DeleteButton({ label, onDelete }: { label: string; onDelete: () => void }) {
+// First click arms the button. A second click deletes the project.
+// Escape, or a press anywhere else, cancels it. On a card the idle button is
+// an icon; the archive list uses the words.
+export function DeleteButton({
+  label,
+  onDelete,
+  icon = false,
+}: {
+  label: string
+  onDelete: () => void
+  icon?: boolean
+}) {
   const [armed, setArmed] = useState(false)
   const ref = useRef<HTMLButtonElement>(null)
 
@@ -326,8 +360,9 @@ export function DeleteButton({ label, onDelete }: { label: string; onDelete: () 
     <button
       ref={ref}
       type="button"
-      className="btn btn-quiet"
+      className={icon ? 'btn btn-secondary' : 'btn btn-quiet'}
       data-armed={armed ? 'true' : 'false'}
+      data-hint={icon && !armed ? 'Delete' : undefined}
       aria-label={armed ? `Confirm delete ${label}` : `Delete ${label}`}
       onClick={() => {
         if (!armed) {
@@ -337,7 +372,7 @@ export function DeleteButton({ label, onDelete }: { label: string; onDelete: () 
         onDelete()
       }}
     >
-      {armed ? 'Confirm' : 'Delete'}
+      {armed ? 'Confirm' : icon ? <TrashIcon /> : 'Delete'}
     </button>
   )
 }

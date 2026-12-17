@@ -72,6 +72,8 @@ function normalizeClock(value: unknown, now: number): Clock | null {
   let attemptOpen = value.attemptOpen === true
   // Missing means off. A clock only scores Unbroken after focus is turned on.
   const focus = value.focus === true
+  // Missing means off. A finished countdown stays done until this is turned on.
+  const continuous = value.continuous === true
   const archived = value.archived === true
   let finishedAt: number | null = null
 
@@ -143,6 +145,7 @@ function normalizeClock(value: unknown, now: number): Clock | null {
       failures,
       attemptOpen,
       focus,
+      continuous,
       archived,
       status,
     },

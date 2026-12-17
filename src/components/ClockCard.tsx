@@ -2,7 +2,7 @@
 //
 // The front is the dial: countdown or stopwatch. The button in the middle of
 // the ring pauses and resumes. Under the digits, one row holds the mode swap,
-// the focus checkbox, and reset. Stats sits at the top right and turns the
+// the focus checkbox, the continuous checkbox, and reset. Stats sits at the top right and turns the
 // card over. The mode swap is animated
 // here and applied immediately in `onFlip`, so the digits leave the previous
 // face's time at once instead of holding it for the length of the animation.
@@ -29,7 +29,7 @@ import {
 } from 'react'
 import type { Clock, ClockKind } from '../types'
 import { MAX_DURATION_MS, displayClock, formatClock } from '../time'
-import { ClockBack, ClockTitle, FocusToggle, TurnButton } from './ClockBack'
+import { ClockBack, ClockTitle, ContinuousToggle, FocusToggle, TurnButton } from './ClockBack'
 import { ClockIcon } from './ClockIcon'
 import { IconChooser } from './IconChooser'
 
@@ -53,6 +53,7 @@ type ClockCardProps = {
   onFlip: () => void
   onKind: (kind: ClockKind) => void
   onFocus: (focus: boolean) => void
+  onContinuous: (continuous: boolean) => void
   onArchive: () => void
   onDelete: () => void
   dragging: boolean
@@ -75,6 +76,7 @@ export function ClockCard({
   onFlip,
   onKind,
   onFocus,
+  onContinuous,
   onArchive,
   onDelete,
   dragging,
@@ -114,6 +116,20 @@ export function ClockCard({
   const hintTimer = useRef<number | null>(null)
   const [flipPhase, setFlipPhase] = useState<'out' | 'in' | null>(null)
   const flipTimers = useRef<number[]>([])
+  // A new Unbroken success is held until this card is turned to the Unbroken
+  // tab. The ref starts at the stored total so a reload does not celebrate.
+  const seenSuccesses = useRef(clock.successes)
+  const [cheer, setCheer] = useState<{ sessions: number; percent: number } | null>(null)
+  useEffect(() => {
+    if (clock.successes > seenSuccesses.current) {
+      const attempts = clock.successes + clock.failures
+      setCheer({
+        sessions: clock.successes,
+        percent: attempts === 0 ? 100 : Math.round((clock.successes / attempts) * 100),
+      })
+    }
+    seenSuccesses.current = clock.successes
+  }, [clock.failures, clock.successes])
 
   useEffect(() => {
     return () => {
@@ -507,6 +523,7 @@ export function ClockCard({
           onClick={flipClock}
         />
         <FocusToggle label={clock.label} pressed={clock.focus} onChange={onFocus} />
+        <ContinuousToggle label={clock.label} pressed={clock.continuous} onChange={onContinuous} />
         <button
           type="button"
           className={finished ? 'btn btn-primary' : 'btn btn-secondary'}
@@ -527,6 +544,8 @@ export function ClockCard({
               onArchive={onArchive}
               onDelete={onDelete}
               onTitleChange={onTitleChange}
+              cheer={turned && clock.kind === 'continuous' ? cheer : null}
+              onCheerDone={() => setCheer(null)}
             />
           </div>
         </div>

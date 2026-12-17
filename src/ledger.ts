@@ -4,11 +4,20 @@ import type { Clock, ClockKind } from './types'
 // Both ledgers start empty. `kind` is only the view on the back of the card:
 // Accumulate shows the time totals, Unbroken shows the success rate. Accumulate
 // records every running minute. Unbroken records a countdown only while focus
-// is on.
+// is on. Continuous is separate: it only decides whether a finished countdown
+// keeps running as a stopwatch.
 
 export function freshLedger(): Pick<
   Clock,
-  'kind' | 'accruedMs' | 'accruedFrom' | 'accruedDays' | 'successes' | 'failures' | 'attemptOpen' | 'focus'
+  | 'kind'
+  | 'accruedMs'
+  | 'accruedFrom'
+  | 'accruedDays'
+  | 'successes'
+  | 'failures'
+  | 'attemptOpen'
+  | 'focus'
+  | 'continuous'
 > {
   return {
     kind: 'accumulate',
@@ -19,6 +28,7 @@ export function freshLedger(): Pick<
     failures: 0,
     attemptOpen: false,
     focus: false,
+    continuous: false,
   }
 }
 
@@ -284,11 +294,20 @@ export function repairUncountedFinish(before: Clock, after: Clock): Clock {
 // Focus is the gate on Unbroken. Turning it on does not adopt a run that has
 // already started; the next full countdown start is what opens an attempt.
 // Turning it off drops an open attempt without a success or a failure, and
-// the clock keeps running.
+// the clock keeps running. It does not change whether the countdown continues
+// into the stopwatch.
 export function noteFocus(clock: Clock, focus: boolean): Clock {
   if (clock.focus === focus) return clock
   if (!focus) return { ...clock, focus: false, attemptOpen: false }
   return { ...clock, focus: true }
+}
+
+// Continuous only chooses the finish. On means a countdown that reaches zero
+// keeps running as a stopwatch. Off means it stays done. An open Unbroken
+// attempt is left as it is.
+export function noteContinuous(clock: Clock, continuous: boolean): Clock {
+  if (clock.continuous === continuous) return clock
+  return { ...clock, continuous }
 }
 
 // Switching Accumulate / Unbroken is a view change only. Totals and the

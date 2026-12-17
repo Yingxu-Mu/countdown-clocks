@@ -80,8 +80,14 @@ export type Clock = {
   // When on, the next full countdown can become an Unbroken success or
   // failure. When off, countdowns still run and still add to Accumulate,
   // but they leave the Unbroken counters alone. Turning it off mid-attempt
-  // drops that attempt without counting it.
+  // drops that attempt without counting it. It does not decide whether the
+  // countdown keeps going after zero; that is `continuous`.
   focus: boolean
+  // When on, a countdown that reaches zero keeps running as a stopwatch,
+  // starting from the time the countdown already counted. When off, it stays
+  // on the countdown and shows Done. Turning this on or off does not open or
+  // close an Unbroken attempt.
+  continuous: boolean
   // Filed out of the working grid. The ledgers stay. A running clock is paused
   // at the moment it is archived, and it does not keep tracking until restored.
   archived: boolean

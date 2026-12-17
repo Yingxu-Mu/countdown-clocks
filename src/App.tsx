@@ -20,7 +20,7 @@ import { DraftClock } from './components/DraftClock'
 import { SoundSwitch } from './components/SoundSwitch'
 import { StyleSwitch } from './components/StyleSwitch'
 import { DEFAULT_CLOCK_ICON } from './icons'
-import { freshLedger, noteEdit, noteFlip, noteFocus, noteKind, notePause, noteReset, noteStart, repairUncountedFinish } from './ledger'
+import { freshLedger, noteContinuous, noteEdit, noteFlip, noteFocus, noteKind, notePause, noteReset, noteStart, repairUncountedFinish } from './ledger'
 import { playSound, prepareSound, primeAudio, unlockSound } from './sounds'
 import { indexUnderPoint, type FrozenSlot } from './reorder'
 import { loadClocks, loadSettings, saveClocks, saveSettings, subscribeStorage } from './storage'
@@ -472,6 +472,10 @@ export default function App() {
     setClocks((current) => current.map((clock) => (clock.id === id ? noteFocus(clock, focus) : clock)))
   }
 
+  function updateContinuous(id: string, continuous: boolean) {
+    setClocks((current) => current.map((clock) => (clock.id === id ? noteContinuous(clock, continuous) : clock)))
+  }
+
   // File a project out of the working grid. A running clock is paused first,
   // so its open time is banked and an open focus attempt is closed. The
   // ledgers stay on the clock. Newest archives sit at the front of the section.
@@ -729,6 +733,7 @@ export default function App() {
                   onFlip={() => flipClock(clock.id)}
                   onKind={(kind) => updateKind(clock.id, kind)}
                   onFocus={(focus) => updateFocus(clock.id, focus)}
+                  onContinuous={(continuous) => updateContinuous(clock.id, continuous)}
                   onArchive={() => archiveClock(clock.id)}
                   onDelete={() => deleteClock(clock.id)}
                   onReorderPointerDown={(event) => onReorderPointerDown(clock.id, event)}

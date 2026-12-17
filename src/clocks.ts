@@ -18,12 +18,25 @@ export function nextLabel(clocks: readonly Clock[]): string {
   return `Clock ${index}`
 }
 
-// A countdown that reaches zero without being stopped keeps going on the
-// stopwatch. The dial starts at the time the countdown already counted, then
-// adds everything after the deadline, so the readout is the whole session.
-// The countdown itself is settled first, so a focused run can still become an
-// Unbroken success at the moment it reached zero. The total is capped at
-// 99:59:59, same as any other stopwatch.
+// A countdown with continuous off ends when it reaches zero. It stays on the
+// countdown, marked done. Focus still decides whether that finish is an
+// Unbroken success.
+function finishCountdown(clock: Clock): Clock {
+  const endsAt = clock.endsAt ?? 0
+  const done = noteDone(clock, endsAt)
+  return {
+    ...done,
+    status: 'done',
+    remainingMs: 0,
+    endsAt: null,
+    runStartedAt: null,
+  }
+}
+
+// A countdown with continuous on that reaches zero without being stopped keeps
+// going on the stopwatch. The dial starts at the time the countdown already
+// counted, then adds everything after the deadline, so the readout is the
+// whole session. The total is capped at 99:59:59, same as any other stopwatch.
 function carryCountdown(clock: Clock, now: number): Clock {
   const endsAt = clock.endsAt ?? now
   const done = noteDone(clock, endsAt)
@@ -58,8 +71,8 @@ function carryCountdown(clock: Clock, now: number): Clock {
 // React can skip the render.
 //
 // A stopwatch that reaches 99:59:59 is paused, not marked done, and it does
-// not chime. A countdown whose `endsAt` has passed counts an Unbroken success
-// when that run had focus on, then keeps running as a stopwatch. The finish
+// not chime. A countdown whose `endsAt` has passed stays done unless
+// continuous is on, in which case it keeps running as a stopwatch. The finish
 // sound plays afterwards.
 export function settleClocks(clocks: readonly Clock[], now: number): Clock[] {
   let changed = false
@@ -80,7 +93,7 @@ export function settleClocks(clocks: readonly Clock[], now: number): Clock[] {
       }
     } else if (clock.mode !== 'up' && clock.status === 'running' && clock.endsAt != null && clock.endsAt <= now) {
       changed = true
-      return carryCountdown(clock, now)
+      return clock.continuous ? carryCountdown(clock, now) : finishCountdown(clock)
     }
     return clock
   })

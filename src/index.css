@@ -1131,6 +1131,7 @@ input::placeholder {
 }
 
 .insight {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -1796,7 +1797,7 @@ html[data-theme='signal'] .status {
 }
 
 .dial-actions {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
 }
 
 .dial-actions.back-actions {
@@ -1853,6 +1854,82 @@ html[data-theme='signal'] .status {
   place-items: center;
 }
 
+.streak-cheer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--bg-elev) 94%, transparent);
+  pointer-events: none;
+  text-align: center;
+  animation: streak-visit 1.7s linear forwards;
+}
+
+.streak-sprite {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  flex: 0 0 auto;
+}
+
+.streak-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--accent);
+  opacity: 0;
+  animation: streak-frame 0.12s steps(1, end) forwards;
+}
+
+.streak-frame rect {
+  fill: var(--warn);
+}
+
+.streak-frame[data-frame='2'] { animation-delay: 0.12s; }
+.streak-frame[data-frame='3'] { animation-delay: 0.24s; }
+.streak-frame[data-frame='4'] { animation-delay: 0.36s; }
+.streak-frame[data-frame='5'] { animation-delay: 0.48s; }
+.streak-frame[data-frame='6'] {
+  animation-delay: 0.6s;
+  animation-duration: 0.45s;
+}
+
+.streak-line {
+  margin: 0;
+  max-width: 22ch;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-style: var(--display-style);
+  font-weight: 500;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+@keyframes streak-frame {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes streak-visit {
+  0%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 .cursor-hint {
   position: fixed;
   z-index: 30;
@@ -1872,28 +1949,33 @@ html[data-theme='signal'] .status {
 }
 
 .dial-actions .turn-card,
-.dial-actions .focus-toggle {
+.dial-actions .focus-toggle,
+.dial-actions .continuous-toggle {
   height: auto;
   border: 1px solid var(--line);
   border-radius: var(--control-radius);
   color: var(--ink);
 }
 
-.dial-actions .focus-toggle {
+.dial-actions .focus-toggle,
+.dial-actions .continuous-toggle {
   color: var(--muted);
 }
 
-.dial-actions .focus-toggle:hover {
+.dial-actions .focus-toggle:hover,
+.dial-actions .continuous-toggle:hover {
   color: var(--ink);
 }
 
-.dial-actions .focus-toggle[aria-checked='true'] {
+.dial-actions .focus-toggle[aria-checked='true'],
+.dial-actions .continuous-toggle[aria-checked='true'] {
   color: var(--accent);
   border-color: var(--accent);
   background: var(--accent-soft);
 }
 
-.dial-actions .focus-toggle[aria-checked='true']:hover {
+.dial-actions .focus-toggle[aria-checked='true']:hover,
+.dial-actions .continuous-toggle[aria-checked='true']:hover {
   color: var(--accent);
 }
 
@@ -1991,5 +2073,13 @@ html[data-theme='signal'] .status {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+
+  .streak-frame {
+    opacity: 0;
+  }
+
+  .streak-frame[data-frame='6'] {
+    opacity: 1;
   }
 }

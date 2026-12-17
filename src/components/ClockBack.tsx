@@ -15,6 +15,7 @@ import { displayAccrued, todayAccrued, weekSeries } from '../ledger'
 import { formatKept } from '../time'
 import type { Clock, ClockKind } from '../types'
 import { ClockIcon } from './ClockIcon'
+import { StreakCheer } from './StreakCheer'
 
 type ClockBackProps = {
   clock: Clock
@@ -24,9 +25,21 @@ type ClockBackProps = {
   onDelete: () => void
   onTurn: () => void
   onTitleChange: (label: string) => void
+  cheer: { sessions: number; percent: number } | null
+  onCheerDone: () => void
 }
 
-export function ClockBack({ clock, now, onKind, onArchive, onDelete, onTurn, onTitleChange }: ClockBackProps) {
+export function ClockBack({
+  clock,
+  now,
+  onKind,
+  onArchive,
+  onDelete,
+  onTurn,
+  onTitleChange,
+  cheer,
+  onCheerDone,
+}: ClockBackProps) {
   const unbroken = clock.kind === 'continuous'
   // Count the in-progress clean run as a success for the percentage only.
   // The stored `successes` value is not incremented until the countdown ends.
@@ -114,6 +127,14 @@ export function ClockBack({ clock, now, onKind, onArchive, onDelete, onTurn, onT
             <WeekLine label={clock.label} days={week} />
           </>
         )}
+        {unbroken && cheer ? (
+          <StreakCheer
+            sessions={cheer.sessions}
+            percent={cheer.percent}
+            label={clock.label}
+            onDone={onCheerDone}
+          />
+        ) : null}
       </div>
       <div className="actions dial-actions back-actions">
         <button
@@ -379,7 +400,7 @@ export function DeleteButton({
 
 // Checkbox for focus mode. Checked runs can become Unbroken successes or
 // failures. Unchecked countdowns keep their time on Accumulate and stay out
-// of the Unbroken rate.
+// of the Unbroken rate. Whether the countdown keeps going is the other check.
 export function FocusToggle({
   label,
   hint = 'Focus',
@@ -422,6 +443,55 @@ export function FocusToggle({
             strokeLinejoin="round"
           />
         ) : null}
+      </svg>
+    </button>
+  )
+}
+
+// Checkbox for keeping a finished countdown running. Checked, the countdown
+// rolls onto the stopwatch. Unchecked, it stays on the countdown and shows Done.
+export function ContinuousToggle({
+  label,
+  pressed,
+  onChange,
+}: {
+  label: string
+  pressed: boolean
+  onChange: (continuous: boolean) => void
+}) {
+  return (
+    <button
+      type="button"
+      className="focus-toggle continuous-toggle"
+      role="checkbox"
+      aria-checked={pressed}
+      aria-label={`Continuous for ${label}`}
+      data-hint="Continuous"
+      onClick={() => onChange(!pressed)}
+    >
+      <svg className="focus-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M5.2 12h11.2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+        <path
+          d="M13.2 7.6 17.8 12l-4.6 4.4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M7.4 8.2v7.6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
       </svg>
     </button>
   )
